@@ -25,10 +25,15 @@ import org.springframework.data.couchbase.transaction.CouchbaseResourceHolder;
 /**
  * @author Michael Reiche
  * @author Emilien Bevierre
+ * @author Artur Kalimullin
  */
 public interface TemplateSupport {
 
 	CouchbaseDocument encodeEntity(Object entityToEncode);
+
+	default <T> SourceAwareDocument<T> encodeEntityWithSource(T entityToEncode) {
+		return new SourceAwareDocument<>(entityToEncode, encodeEntity(entityToEncode));
+	}
 
 	<T> T decodeEntity(Object id, String source, Long cas, Instant expiryTime, Class<T> entityClass, String scope,
 			String collection, Object txResultHolder, CouchbaseResourceHolder holder);
