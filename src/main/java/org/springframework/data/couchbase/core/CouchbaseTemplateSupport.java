@@ -56,14 +56,18 @@ class CouchbaseTemplateSupport extends AbstractTemplateSupport implements Applic
 
 	@Override
 	public CouchbaseDocument encodeEntity(final Object entityToEncode) {
+		return encodeEntityWithSource(entityToEncode).document();
+	}
+
+	@Override
+	public <T> SourceAwareDocument<T> encodeEntityWithSource(final T entityToEncode) {
 		maybeEmitEvent(new BeforeConvertEvent<>(entityToEncode));
-		Object maybeNewEntity = maybeCallBeforeConvert(entityToEncode, "");
+		T maybeNewEntity = maybeCallBeforeConvert(entityToEncode, "");
 		final CouchbaseDocument converted = new CouchbaseDocument();
 		converter.write(maybeNewEntity, converted);
-		converted.setEntityToWrite(maybeNewEntity);
-		maybeCallAfterConvert(entityToEncode, converted, "");
-		maybeEmitEvent(new BeforeSaveEvent<>(entityToEncode, converted));
-		return converted;
+		maybeCallAfterConvert(maybeNewEntity, converted, "");
+		maybeEmitEvent(new BeforeSaveEvent<>(maybeNewEntity, converted));
+		return new SourceAwareDocument<>(maybeNewEntity, converted);
 	}
 
 	@Override
@@ -79,9 +83,9 @@ class CouchbaseTemplateSupport extends AbstractTemplateSupport implements Applic
 	}
 
 	@Override
-	public <T> T applyResult(CouchbaseDocument converted, long cas, Object txResultHolder,
-			CouchbaseResourceHolder holder) {
-		return applyResultBase(converted, cas, txResultHolder, holder);
+	public <T> T applyResult(T entity, CouchbaseDocument converted, Object id, long cas,
+			Object txResultHolder, CouchbaseResourceHolder holder) {
+		return applyResultBase(entity, converted, id, cas, txResultHolder, holder);
 	}
 
 	@Override

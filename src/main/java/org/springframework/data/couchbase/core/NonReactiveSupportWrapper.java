@@ -46,6 +46,11 @@ public class NonReactiveSupportWrapper implements ReactiveTemplateSupport {
 	}
 
 	@Override
+	public <T> Mono<SourceAwareDocument<T>> encodeEntityWithSource(T entityToEncode) {
+		return Mono.fromSupplier(() -> support.encodeEntityWithSource(entityToEncode));
+	}
+
+	@Override
 	public <T> Mono<T> decodeEntity(Object id, String source, Long cas, Instant expiryTime, Class<T> entityClass,
 			String scope, String collection, Object txResultHolder, CouchbaseResourceHolder holder) {
 		return Mono.fromSupplier(() -> support.decodeEntity(id, source, cas, expiryTime, entityClass, scope, collection,
@@ -60,9 +65,9 @@ public class NonReactiveSupportWrapper implements ReactiveTemplateSupport {
 	}
 
 	@Override
-	public <T> Mono<T> applyResult(CouchbaseDocument converted, Long cas, Object txResultHolder,
-			CouchbaseResourceHolder holder) {
-		return Mono.fromSupplier(() -> support.applyResult(converted, cas, txResultHolder, holder));
+	public <T> Mono<T> applyResult(T entity, CouchbaseDocument converted, Object id, Long cas,
+								   Object txResultHolder, CouchbaseResourceHolder holder) {
+		return Mono.fromSupplier(() -> support.applyResult(entity, converted, id, cas, txResultHolder, holder));
 	}
 
 

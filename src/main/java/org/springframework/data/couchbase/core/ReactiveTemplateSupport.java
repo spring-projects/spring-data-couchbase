@@ -35,6 +35,10 @@ public interface ReactiveTemplateSupport {
 
 	Mono<CouchbaseDocument> encodeEntity(Object entityToEncode);
 
+	default <T> Mono<SourceAwareDocument<T>> encodeEntityWithSource(T entityToEncode) {
+		return encodeEntity(entityToEncode).map(converted -> new SourceAwareDocument<>(entityToEncode, converted));
+	}
+
 	<T> Mono<T> decodeEntity(Object id, String source, Long cas, Instant expiryTime, Class<T> entityClass, String scope,
 			String collection, Object txResultHolder, CouchbaseResourceHolder holder);
 
@@ -44,8 +48,8 @@ public interface ReactiveTemplateSupport {
 				collection, txResultHolder, holder);
 	}
 
-	<T> Mono<T> applyResult(CouchbaseDocument converted, Long cas, Object txResultHolder,
-			CouchbaseResourceHolder holder);
+	<T> Mono<T> applyResult(T entity, CouchbaseDocument converted, Object id, Long cas,
+			Object txResultHolder, CouchbaseResourceHolder holder);
 
 	Long getCas(Object entity);
 

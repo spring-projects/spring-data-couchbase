@@ -31,6 +31,10 @@ public interface TemplateSupport {
 
 	CouchbaseDocument encodeEntity(Object entityToEncode);
 
+	default <T> SourceAwareDocument<T> encodeEntityWithSource(T entityToEncode) {
+		return new SourceAwareDocument<>(entityToEncode, encodeEntity(entityToEncode));
+	}
+
 	<T> T decodeEntity(Object id, String source, Long cas, Instant expiryTime, Class<T> entityClass, String scope,
 			String collection, Object txResultHolder, CouchbaseResourceHolder holder);
 
@@ -41,7 +45,8 @@ public interface TemplateSupport {
 				collection, txResultHolder, holder);
 	}
 
-	<T> T applyResult(CouchbaseDocument converted, long cas, Object txResultHolder, CouchbaseResourceHolder holder);
+	<T> T applyResult(T entity, CouchbaseDocument converted, Object id, long cas, Object txResultHolder,
+			CouchbaseResourceHolder holder);
 
 	Long getCas(Object entity);
 

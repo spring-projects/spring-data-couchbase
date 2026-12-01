@@ -105,13 +105,14 @@ public class ReactiveReplaceByIdOperationSupport implements ReactiveReplaceByIdO
 			}
 			return Mono
 					.just(template.getCouchbaseClientFactory().withScope(pArgs.getScope()).getCollection(pArgs.getCollection()))
-					.flatMap(collection -> support.encodeEntity(object)
-							.flatMap(converted -> TransactionalSupport.checkForTransactionInThreadLocalStorage().flatMap(ctxOpt -> {
+					.flatMap(collection -> support.encodeEntityWithSource(object)
+							.flatMap(encoded -> TransactionalSupport.checkForTransactionInThreadLocalStorage().flatMap(ctxOpt -> {
+								CouchbaseDocument converted = encoded.document();
 								if (!ctxOpt.isPresent()) {
 									return collection.reactive()
 											.replace(converted.getId().toString(), converted.export(),
 													buildReplaceOptions(pArgs.getOptions(), object, converted))
-											.flatMap(result -> support.applyResult(converted, result.cas(), null,
+											.flatMap(result -> support.applyResult(encoded.source(), converted, converted.getId(), result.cas(), null,
 													null));
 								} else {
 									rejectInvalidTransactionalOptions();
@@ -138,7 +139,7 @@ public class ReactiveReplaceByIdOperationSupport implements ReactiveReplaceByIdO
 										return ctx.replace(getResult, template.getCouchbaseClientFactory().getCluster().environment()
 												.transcoder().encode(converted.export()).encoded(), new SpanWrapper(span));
 									}).flatMap(
-											result -> support.<T>applyResult(converted, result.cas(), null, null));
+											result -> support.applyResult(encoded.source(), converted, converted.getId(), result.cas(), null, null));
 								}
 							})).onErrorMap(throwable -> {
 								if (throwable instanceof RuntimeException) {

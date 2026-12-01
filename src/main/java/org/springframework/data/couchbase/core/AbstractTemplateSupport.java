@@ -48,7 +48,6 @@ import com.couchbase.client.core.error.CouchbaseException;
  *
  * @author Michael Reiche
  * @author Emilien Bevierre
- * @author Artur Kalimullin
  */
 @Stability.Internal
 public abstract class AbstractTemplateSupport {
@@ -192,18 +191,16 @@ public abstract class AbstractTemplateSupport {
 		return null;
 	}
 
-	@SuppressWarnings("unchecked")
-	public <T> T applyResultBase(CouchbaseDocument converted, long cas, Object txResultHolder,
-			CouchbaseResourceHolder holder) {
-		Object entityToWrite = converted.getEntityToWrite();
-		ConvertingPropertyAccessor<Object> accessor = getPropertyAccessor(entityToWrite);
+	public <T> T applyResultBase(T entity, CouchbaseDocument converted, Object id, long cas,
+			Object txResultHolder, CouchbaseResourceHolder holder) {
+		ConvertingPropertyAccessor<Object> accessor = getPropertyAccessor(entity);
 
 		CouchbasePersistentEntity<?> persistentEntity = converter.getMappingContext()
-				.getRequiredPersistentEntity(entityToWrite.getClass());
+				.getRequiredPersistentEntity(entity.getClass());
 
-		CouchbasePersistentProperty idProperty = persistentEntity.getIdProperty();
+        CouchbasePersistentProperty idProperty = persistentEntity.getIdProperty();
 		if (idProperty != null) {
-			accessor.setProperty(idProperty, converted.getId());
+			accessor.setProperty(idProperty, id);
 		}
 
         CouchbasePersistentProperty versionProperty = persistentEntity.getVersionProperty();

@@ -58,14 +58,19 @@ class ReactiveCouchbaseTemplateSupport extends AbstractTemplateSupport
 
 	@Override
 	public Mono<CouchbaseDocument> encodeEntity(final Object entityToEncode) {
+		return encodeEntityWithSource(entityToEncode).map(SourceAwareDocument::document);
+	}
+
+	@Override
+	public <T> Mono<SourceAwareDocument<T>> encodeEntityWithSource(final T entityToEncode) {
 		return Mono.just(entityToEncode).doOnNext(entity -> maybeEmitEvent(new BeforeConvertEvent<>(entity)))
 				.flatMap(entity -> maybeCallBeforeConvert(entity, "")).map(maybeNewEntity -> {
 					final CouchbaseDocument converted = new CouchbaseDocument();
 					converter.write(maybeNewEntity, converted);
-					converted.setEntityToWrite(maybeNewEntity);
-					return converted;
-				}).flatMap(converted -> maybeCallAfterConvert(entityToEncode, converted, "").thenReturn(converted))
-				.doOnNext(converted -> maybeEmitEvent(new BeforeSaveEvent<>(entityToEncode, converted)));
+					return new SourceAwareDocument<>(maybeNewEntity, converted);
+				})
+				.flatMap(encoded -> maybeCallAfterConvert(encoded.source(), encoded.document(), "").thenReturn(encoded))
+				.doOnNext(encoded -> maybeEmitEvent(new BeforeSaveEvent<>(encoded.source(), encoded.document())));
 	}
 
 	@Override
@@ -90,9 +95,9 @@ class ReactiveCouchbaseTemplateSupport extends AbstractTemplateSupport
 	}
 
 	@Override
-	public <T> Mono<T> applyResult(CouchbaseDocument converted, Long cas, Object txResultHolder,
-			CouchbaseResourceHolder holder) {
-		return Mono.fromSupplier(() -> this.applyResultBase(converted, cas, txResultHolder, holder));
+	public <T> Mono<T> applyResult(T entity, CouchbaseDocument converted, Object id, Long cas,
+			Object txResultHolder, CouchbaseResourceHolder holder) {
+		return Mono.fromSupplier(() -> applyResultBase(entity, converted, id, cas, txResultHolder, holder));
 	}
 
 	@Override
