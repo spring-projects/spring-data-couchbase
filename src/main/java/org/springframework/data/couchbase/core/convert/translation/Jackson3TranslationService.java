@@ -29,7 +29,6 @@ import org.springframework.data.mapping.model.SimpleTypeHolder;
 
 import com.couchbase.client.java.json.Jackson3JsonValueModule;
 
-import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
@@ -88,8 +87,6 @@ public class Jackson3TranslationService implements TranslationService {
 
 		try (JsonGenerator generator = jsonMapper.createGenerator(writer)) {
 			encodeRecursive(source, generator);
-		} catch (JacksonException ex) {
-			throw new RuntimeException("Could not encode JSON", ex);
 		}
 
 		return writer.toString();
@@ -127,8 +124,6 @@ public class Jackson3TranslationService implements TranslationService {
 	public final CouchbaseStorable decode(String source, CouchbaseStorable target) {
 		try (JsonParser parser = jsonMapper.createParser(source)) {
 			return decodeWithParser(parser, target);
-		} catch (JacksonException ex) {
-			throw new RuntimeException("Could not decode JSON", ex);
 		}
 	}
 
@@ -136,8 +131,6 @@ public class Jackson3TranslationService implements TranslationService {
 	public final CouchbaseStorable decode(byte[] source, CouchbaseStorable target) {
 		try (JsonParser parser = jsonMapper.createParser(source)) {
 			return decodeWithParser(parser, target);
-		} catch (JacksonException ex) {
-			throw new RuntimeException("Could not decode JSON", ex);
 		}
 	}
 
@@ -215,11 +208,7 @@ public class Jackson3TranslationService implements TranslationService {
 
 	@Override
 	public <T> T decodeFragment(String source, Class<T> target) {
-		try {
-			return jsonMapper.readValue(source, target);
-		} catch (JacksonException e) {
-			throw new RuntimeException("Cannot decode ad-hoc JSON", e);
-		}
+		return jsonMapper.readValue(source, target);
 	}
 
 }

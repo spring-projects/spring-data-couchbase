@@ -37,8 +37,6 @@ import tools.jackson.databind.json.JsonMapper;
  */
 final class Jackson3JsonNodeConverters {
 
-	private static final JsonMapper MAPPER = new JsonMapper();
-
 	private Jackson3JsonNodeConverters() {
 	}
 
@@ -53,7 +51,7 @@ final class Jackson3JsonNodeConverters {
 		@Override
 		public CouchbaseDocument convert(JsonNode source) {
 			return new CouchbaseDocument()
-					.setContent(MAPPER.convertValue(source, new TypeReference<Map<String, Object>>() {}));
+					.setContent(JsonMapper.shared().convertValue(source, new TypeReference<Map<String, Object>>() {}));
 		}
 	}
 
@@ -63,7 +61,7 @@ final class Jackson3JsonNodeConverters {
 
 		@Override
 		public JsonNode convert(CouchbaseDocument source) {
-			return MAPPER.valueToTree(source.export());
+			return JsonMapper.shared().valueToTree(source.export());
 		}
 	}
 
