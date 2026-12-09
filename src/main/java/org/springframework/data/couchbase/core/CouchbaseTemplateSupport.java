@@ -40,6 +40,7 @@ import java.time.Instant;
  * @author Jorge Rodriguez Martin
  * @author Carlos Espinaco
  * @author Emilien Bevierre
+ * @author Artur Kalimullin
  * @since 3.0
  */
 class CouchbaseTemplateSupport extends AbstractTemplateSupport implements ApplicationContextAware, TemplateSupport {
@@ -55,13 +56,18 @@ class CouchbaseTemplateSupport extends AbstractTemplateSupport implements Applic
 
 	@Override
 	public CouchbaseDocument encodeEntity(final Object entityToEncode) {
+		return encodeEntityWithSource(entityToEncode).document();
+	}
+
+	@Override
+	public <T> SourceAwareDocument<T> encodeEntityWithSource(final T entityToEncode) {
 		maybeEmitEvent(new BeforeConvertEvent<>(entityToEncode));
-		Object maybeNewEntity = maybeCallBeforeConvert(entityToEncode, "");
+		T maybeNewEntity = maybeCallBeforeConvert(entityToEncode, "");
 		final CouchbaseDocument converted = new CouchbaseDocument();
 		converter.write(maybeNewEntity, converted);
-		maybeCallAfterConvert(entityToEncode, converted, "");
-		maybeEmitEvent(new BeforeSaveEvent<>(entityToEncode, converted));
-		return converted;
+		maybeCallAfterConvert(maybeNewEntity, converted, "");
+		maybeEmitEvent(new BeforeSaveEvent<>(maybeNewEntity, converted));
+		return new SourceAwareDocument<>(maybeNewEntity, converted);
 	}
 
 	@Override

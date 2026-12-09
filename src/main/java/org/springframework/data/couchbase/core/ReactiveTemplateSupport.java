@@ -29,10 +29,15 @@ import org.springframework.data.couchbase.transaction.CouchbaseResourceHolder;
  *
  * @author Michael Reiche
  * @author Emilien Bevierre
+ * @author Artur Kalimullin
  */
 public interface ReactiveTemplateSupport {
 
 	Mono<CouchbaseDocument> encodeEntity(Object entityToEncode);
+
+	default <T> Mono<SourceAwareDocument<T>> encodeEntityWithSource(T entityToEncode) {
+		return encodeEntity(entityToEncode).map(converted -> new SourceAwareDocument<>(entityToEncode, converted));
+	}
 
 	<T> Mono<T> decodeEntity(Object id, String source, Long cas, Instant expiryTime, Class<T> entityClass, String scope,
 			String collection, Object txResultHolder, CouchbaseResourceHolder holder);
