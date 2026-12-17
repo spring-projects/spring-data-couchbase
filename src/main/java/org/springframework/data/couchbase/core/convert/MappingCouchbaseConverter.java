@@ -96,6 +96,7 @@ import com.couchbase.client.java.json.JsonObject;
  * @author Michael Reiche
  * @author Remi Bleuse
  * @author Vipul Gupta
+ * @author Roland Kulcsar
  */
 public class MappingCouchbaseConverter extends AbstractCouchbaseConverter implements ApplicationContextAware, EnvironmentCapable, EnvironmentAware {
 
@@ -766,9 +767,8 @@ public class MappingCouchbaseConverter extends AbstractCouchbaseConverter implem
 				if (val == null || conversions.isSimpleType(val.getClass())) {
 					writeSimpleInternal(val, target, simpleKey); // this is an entry in a map, cannot have an annotation
 				} else if (val instanceof Collection || val.getClass().isArray()) {
-					target.put(simpleKey,
-							writeCollectionInternal(asCollection(val), new CouchbaseList(conversions.getSimpleTypeHolder()),
-									prop.getTypeInformation(), prop, getPropertyAccessor(val)));
+					target.put(simpleKey, writeCollectionInternal(asCollection(val),
+							new CouchbaseList(conversions.getSimpleTypeHolder()), prop.getTypeInformation(), prop, null));
 				} else {
 					CouchbaseDocument embeddedDoc = new CouchbaseDocument();
 					writeInternalRoot(val, embeddedDoc, prop.getTypeInformation(), false, prop, true);

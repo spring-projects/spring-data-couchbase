@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -71,6 +72,7 @@ import org.springframework.data.mapping.MappingException;
  * @author Geoffrey Mina
  * @author Subhashni Balakrishnan
  * @author Mark Paluch
+ * @author Roland Kulcsar
  */
 public class MappingCouchbaseConverterTests {
 
@@ -424,6 +426,23 @@ public class MappingCouchbaseConverterTests {
 		assertThat(readConverted.attr1).isEqualTo(attr1);
 		assertThat(readConverted.attr2).isEqualTo(attr2);
 		assertThat(readConverted.attr3).isEqualTo(attr3);
+	}
+
+	@Test
+	void writesMapWithJdkInternalCollectionValues() {
+
+		CouchbaseDocument converted = new CouchbaseDocument();
+
+		Map<String, List<String>> attr0 = new HashMap<>();
+		attr0.put("listOf", List.of());
+		attr0.put("arraysAsList", Arrays.asList("foo", "bar"));
+		attr0.put("singletonList", Collections.singletonList("foo"));
+		attr0.put("unmodifiableList", Collections.unmodifiableList(new ArrayList<>(List.of("foo"))));
+
+		converter.write(new MapWithListValuesEntity(attr0), converted);
+
+		Map<String, Object> result = converted.export();
+		assertThat(result.get("attr0")).isEqualTo(attr0);
 	}
 
 	@Test
@@ -919,6 +938,14 @@ public class MappingCouchbaseConverterTests {
 			this.attr1 = attr1;
 			this.attr2 = attr2;
 			this.attr3 = attr3;
+		}
+	}
+
+	static class MapWithListValuesEntity extends BaseEntity {
+		private Map<String, List<String>> attr0;
+
+		public MapWithListValuesEntity(Map<String, List<String>> attr0) {
+			this.attr0 = attr0;
 		}
 	}
 
