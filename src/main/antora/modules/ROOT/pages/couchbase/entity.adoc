@@ -451,6 +451,7 @@ The xxxDate annotations must be put on a `Date` field (or compatible, eg. jodati
 To configure auditing, first you need to have an auditor aware bean in the context.
 Said bean must be of type `AuditorAware<T>` (allowing to produce a value that can be stored in the xxxBy fields of type `T` we saw earlier).
 Secondly, you must activate auditing in your `@Configuration` class by using the `@EnableCouchbaseAuditing` annotation.
+For reactive repositories and `ReactiveCouchbaseTemplate`, use `@EnableReactiveCouchbaseAuditing` instead, together with a `ReactiveAuditorAware<T>` bean.
 
 Here is an example:
 

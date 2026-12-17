@@ -29,6 +29,7 @@ import java.time.Instant;
  * @author Carlos Espinaco
  * @author Michael Reiche
  * @author Emilien Bevierre
+ * @author Artur Kalimullin
  * @since 4.2
  */
 public class NonReactiveSupportWrapper implements ReactiveTemplateSupport {
@@ -42,6 +43,11 @@ public class NonReactiveSupportWrapper implements ReactiveTemplateSupport {
 	@Override
 	public Mono<CouchbaseDocument> encodeEntity(Object entityToEncode) {
 		return Mono.fromSupplier(() -> support.encodeEntity(entityToEncode));
+	}
+
+	@Override
+	public <T> Mono<SourceAwareDocument<T>> encodeEntityWithSource(T entityToEncode) {
+		return Mono.fromSupplier(() -> support.encodeEntityWithSource(entityToEncode));
 	}
 
 	@Override

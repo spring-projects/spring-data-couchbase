@@ -41,6 +41,7 @@ import org.springframework.util.Assert;
  * @author Carlos Espinaco
  * @author Michael Reiche
  * @author Emilien Bevierre
+ * @author Artur Kalimullin
  * @since 4.2
  */
 class ReactiveCouchbaseTemplateSupport extends AbstractTemplateSupport
@@ -57,13 +58,19 @@ class ReactiveCouchbaseTemplateSupport extends AbstractTemplateSupport
 
 	@Override
 	public Mono<CouchbaseDocument> encodeEntity(final Object entityToEncode) {
+		return encodeEntityWithSource(entityToEncode).map(SourceAwareDocument::document);
+	}
+
+	@Override
+	public <T> Mono<SourceAwareDocument<T>> encodeEntityWithSource(final T entityToEncode) {
 		return Mono.just(entityToEncode).doOnNext(entity -> maybeEmitEvent(new BeforeConvertEvent<>(entity)))
 				.flatMap(entity -> maybeCallBeforeConvert(entity, "")).map(maybeNewEntity -> {
 					final CouchbaseDocument converted = new CouchbaseDocument();
 					converter.write(maybeNewEntity, converted);
-					return converted;
-				}).flatMap(converted -> maybeCallAfterConvert(entityToEncode, converted, "").thenReturn(converted))
-				.doOnNext(converted -> maybeEmitEvent(new BeforeSaveEvent<>(entityToEncode, converted)));
+					return new SourceAwareDocument<>(maybeNewEntity, converted);
+				})
+				.flatMap(encoded -> maybeCallAfterConvert(encoded.source(), encoded.document(), "").thenReturn(encoded))
+				.doOnNext(encoded -> maybeEmitEvent(new BeforeSaveEvent<>(encoded.source(), encoded.document())));
 	}
 
 	@Override
