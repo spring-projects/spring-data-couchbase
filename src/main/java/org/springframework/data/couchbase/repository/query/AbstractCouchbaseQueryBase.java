@@ -16,7 +16,6 @@
 package org.springframework.data.couchbase.repository.query;
 
 import reactor.core.publisher.Flux;
-import reactor.core.publisher.Mono;
 
 import org.jspecify.annotations.Nullable;
 import org.reactivestreams.Publisher;
@@ -24,7 +23,9 @@ import org.reactivestreams.Publisher;
 import org.springframework.data.core.TypeInformation;
 import org.springframework.data.couchbase.core.CouchbaseOperations;
 import org.springframework.data.couchbase.core.ExecutableFindByQueryOperation.ExecutableFindByQuery;
+import org.springframework.data.couchbase.core.ReactiveCouchbaseTemplate;
 import org.springframework.data.couchbase.core.query.Query;
+import org.springframework.data.couchbase.core.support.PseudoArgs;
 import org.springframework.data.mapping.model.EntityInstantiators;
 import org.springframework.data.repository.core.EntityMetadata;
 import org.springframework.data.repository.query.ParameterAccessor;
@@ -39,6 +40,7 @@ import org.springframework.util.Assert;
  * ReactiveCouchbaseOperations
  *
  * @author Michael Reiche
+ * @author 박재홍
  * @since 4.1
  */
 public abstract class AbstractCouchbaseQueryBase<CouchbaseOperationsType> implements RepositoryQuery {
@@ -105,15 +107,30 @@ public abstract class AbstractCouchbaseQueryBase<CouchbaseOperationsType> implem
 	 */
 	public Object execute(Object[] parameters) {
 		ReactiveCouchbaseParameterAccessor accessor = new ReactiveCouchbaseParameterAccessor(getQueryMethod(), parameters);
-		return method.hasReactiveWrapperParameter() ? accessor.resolveParameters().flatMapMany(this::executeDeferred)
-				: execute(accessor);
+		if (!method.hasReactiveWrapperParameter()) {
+			return execute(accessor);
+		}
+
+		PseudoArgs<?> arguments = operations instanceof ReactiveCouchbaseTemplate template ? template.getPseudoArgs()
+				: null;
+		return Flux.defer(() -> accessor.resolveParameters().flatMapMany(resolved -> executeDeferred(resolved, arguments)));
 	}
 
-	private Publisher<Object> executeDeferred(ReactiveCouchbaseParameterAccessor parameterAccessor) {
-		if (getQueryMethod().isCollectionQuery()) {
-			return Flux.defer(() -> (Publisher<Object>) execute(parameterAccessor));
+	@SuppressWarnings("unchecked")
+	private Publisher<Object> executeDeferred(ReactiveCouchbaseParameterAccessor accessor,
+			@Nullable PseudoArgs<?> arguments) {
+
+		if (arguments == null || !(operations instanceof ReactiveCouchbaseTemplate template)) {
+			return (Publisher<Object>) execute(accessor);
 		}
-		return Mono.defer(() -> (Mono<Object>) execute(parameterAccessor));
+
+		PseudoArgs<?> previous = template.getPseudoArgs();
+		template.setPseudoArgs(arguments);
+		try {
+			return (Publisher<Object>) execute(accessor);
+		} finally {
+			template.setPseudoArgs(previous);
+		}
 	}
 
 	private Object execute(ParametersParameterAccessor parameterAccessor) {
