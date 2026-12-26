@@ -21,6 +21,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.reactivestreams.Publisher;
@@ -28,6 +29,7 @@ import org.springframework.data.couchbase.core.CouchbaseOperations;
 import org.springframework.data.couchbase.core.ReactiveCouchbaseOperations;
 import org.springframework.data.couchbase.core.ReactiveCouchbaseTemplate;
 import org.springframework.data.couchbase.core.query.Query;
+import org.springframework.data.couchbase.core.support.PseudoArgs;
 import org.springframework.data.couchbase.repository.ReactiveCouchbaseRepository;
 import org.springframework.data.couchbase.repository.query.CouchbaseEntityInformation;
 import org.springframework.data.domain.Sort;
@@ -44,6 +46,7 @@ import org.springframework.util.Assert;
  * @author Douglas Six
  * @author Jens Schauder
  * @author Michael Reiche
+ * @author 박재홍
  * @since 3.0
  */
 public class SimpleReactiveCouchbaseRepository<T, ID> extends CouchbaseRepositoryBase<T, ID>
@@ -122,7 +125,7 @@ public class SimpleReactiveCouchbaseRepository<T, ID> extends CouchbaseRepositor
 		Assert.notNull(publisher, "The given Publisher must not be null!");
 		String scope = getScope();
 		String collection = getCollection();
-		return Mono.from(publisher).flatMap(id -> findById(id, scope, collection));
+		return Mono.from(publisher).flatMap(withArguments(id -> findById(id, scope, collection)));
 	}
 
 	@SuppressWarnings("unchecked")
@@ -130,8 +133,9 @@ public class SimpleReactiveCouchbaseRepository<T, ID> extends CouchbaseRepositor
 	public Flux<T> findAllById(Iterable<ID> ids) {
 		Assert.notNull(ids, "The given Iterable of ids must not be null!");
 		List<String> convertedIds = Streamable.of(ids).stream().map(Objects::toString).collect(Collectors.toList());
-		return (Flux<T>) operations.findById(getJavaType()).inScope(getScope()).inCollection(getCollection())
-				.all(convertedIds);
+		var find = operations.findById(getJavaType()).inScope(getScope()).inCollection(getCollection());
+		return getReactiveTemplate().getPseudoArgs() == null ? (Flux<T>) find.all(convertedIds)
+				: Flux.fromIterable(convertedIds).flatMap(withArguments(find::one));
 	}
 
 	@Override
@@ -139,7 +143,7 @@ public class SimpleReactiveCouchbaseRepository<T, ID> extends CouchbaseRepositor
 		Assert.notNull(entityStream, "The given entityStream must not be null!");
 		String scope = getScope();
 		String collection = getCollection();
-		return Flux.from(entityStream).flatMap(id -> findById(id, scope, collection));
+		return Flux.from(entityStream).flatMap(withArguments(id -> findById(id, scope, collection)));
 	}
 
 	private Mono<T> findById(ID id, String scope, String collection) {
@@ -162,7 +166,7 @@ public class SimpleReactiveCouchbaseRepository<T, ID> extends CouchbaseRepositor
 		Assert.notNull(publisher, "The given Publisher must not be null!");
 		String scope = getScope();
 		String collection = getCollection();
-		return Mono.from(publisher).flatMap(id -> existsById(id, scope, collection));
+		return Mono.from(publisher).flatMap(withArguments(id -> existsById(id, scope, collection)));
 	}
 
 	@Override
@@ -184,7 +188,7 @@ public class SimpleReactiveCouchbaseRepository<T, ID> extends CouchbaseRepositor
 		Assert.notNull(publisher, "The given id must not be null!");
 		String scope = getScope();
 		String collection = getCollection();
-		return Mono.from(publisher).flatMap(e -> deleteById(e, scope, collection));
+		return Mono.from(publisher).flatMap(withArguments(id -> deleteById(id, scope, collection)));
 	}
 
 	@Override
@@ -199,14 +203,18 @@ public class SimpleReactiveCouchbaseRepository<T, ID> extends CouchbaseRepositor
 
 	@Override
 	public Mono<Void> deleteAllById(Iterable<? extends ID> ids) {
-		return operations.removeById(getJavaType()).inScope(getScope()).inCollection(getCollection())
-				.all(Streamable.of(ids).map(Object::toString).toList()).then();
+		var remove = operations.removeById(getJavaType()).inScope(getScope()).inCollection(getCollection());
+		List<String> keys = Streamable.of(ids).map(Object::toString).toList();
+		return getReactiveTemplate().getPseudoArgs() == null ? remove.all(keys).then()
+				: Flux.fromIterable(keys).flatMap(withArguments(remove::one)).then();
 	}
 
 	@Override
 	public Mono<Void> deleteAll(Iterable<? extends T> entities) {
-		return operations.removeById(getJavaType()).inScope(getScope()).inCollection(getCollection())
-				.allEntities((java.util.Collection<Object>) (Streamable.of(entities).toList())).then();
+		var remove = operations.removeById(getJavaType()).inScope(getScope()).inCollection(getCollection());
+		List<Object> values = Streamable.of(entities).map(Object.class::cast).toList();
+		return getReactiveTemplate().getPseudoArgs() == null ? remove.allEntities(values).then()
+				: Flux.fromIterable(values).flatMap(withArguments(remove::oneEntity)).then();
 	}
 
 	@Override
@@ -214,7 +222,27 @@ public class SimpleReactiveCouchbaseRepository<T, ID> extends CouchbaseRepositor
 		Assert.notNull(entityStream, "The given publisher of entities must not be null!");
 		String scope = getScope();
 		String collection = getCollection();
-		return Flux.from(entityStream).flatMap(e -> delete(e, scope, collection)).single();
+		return Flux.from(entityStream).flatMap(withArguments(entity -> delete(entity, scope, collection))).then();
+	}
+
+	private <S, R> Function<S, Mono<R>> withArguments(Function<S, Mono<R>> action) {
+
+		ReactiveCouchbaseTemplate template = getReactiveTemplate();
+		PseudoArgs<?> arguments = template.getPseudoArgs();
+		if (arguments == null) {
+			return action;
+		}
+
+		// The callback may run on a different thread. Only expose the arguments while creating the operation.
+		return value -> {
+			PseudoArgs<?> previous = template.getPseudoArgs();
+			template.setPseudoArgs(arguments);
+			try {
+				return action.apply(value);
+			} finally {
+				template.setPseudoArgs(previous);
+			}
+		};
 	}
 
 	@Override
